@@ -8,11 +8,14 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -30,10 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
-import static net.minecraft.server.command.CommandManager.argument;
-import static net.minecraft.server.command.CommandManager.literal;
-
-/** Focused Fabric implementation of the five requested Rewrite SMP utilities. */
+/** Five focused server utilities for Rewrite SMP. */
 public final class RewriteSMPUtilities implements ModInitializer {
     private static final String MOD_ID = "rewritesmp_utilities";
     private static final Logger LOGGER = Logger.getLogger(MOD_ID);
@@ -44,155 +45,171 @@ public final class RewriteSMPUtilities implements ModInitializer {
     private static final Map<UUID, FreezePosition> FREEZE_POSITIONS = new ConcurrentHashMap<>();
     private static final Random RANDOM = new Random();
     private static List<String> nicknamePool = List.of();
-    private static MinecraftServer server;
 
-    private record FreezePosition(double x, double y, double z, float yaw, float pitch) { }
+    private record FreezePosition(double x, double y, double z, float yaw, float pitch) {}
 
     @Override
     public void onInitialize() {
         try {
             Files.createDirectories(DATA);
             copyDefault("random-nicks.txt");
-            nicknamePool = Files.readAllLines(DATA.resolve("random-nicks.txt"), StandardCharsets.UTF_8)
-                    .stream().map(String::trim)
-                    .filter(n -> n.matches("[A-Za-z0-9_]{3,16}"))
-                    .distinct().toList();
+            Path poolFile = DATA.resolve("random-nicks.txt");
+            if (Files.exists(poolFile)) {
+                nicknamePool = Files.readAllLines(poolFile, StandardCharsets.UTF_8).stream()
+                        .map(String::trim)
+                        .filter(RewriteSMPUtilities::validNickname)
+                        .distinct()
+                        .toList();
+            }
             loadState();
         } catch (IOException e) {
             LOGGER.severe("Could not initialize Rewrite SMP Utilities data: " + e.getMessage());
         }
 
-        ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             saveState();
-            server = null;
             FROZEN.clear();
             FREEZE_POSITIONS.clear();
         });
 
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
-            ServerPlayerEntity player = handler.getPlayer();
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer player = handler.getPlayer();
             applyNickname(player);
-            // A freeze is session-only: players never remain frozen after reconnecting.
-            FROZEN.remove(player.getUuid());
-            FREEZE_POSITIONS.remove(player.getUuid());
+            // Freeze is intentionally session-only and never survives reconnecting.
+            FROZEN.remove(player.getUUID());
+            FREEZE_POSITIONS.remove(player.getUUID());
         });
 
-        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
-            if (entity instanceof ServerPlayerEntity player && IMMORTAL.contains(player.getUuid())) {
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, damageSource, damageAmount) -> {
+            if (entity instanceof ServerPlayer player && IMMORTAL.contains(player.getUUID())) {
                 player.setHealth(1.0F);
-                player.sendMessage(Text.literal("Immortality prevented your death.").formatted(Formatting.GOLD));
+                player.sendSystemMessage(Component.literal("Immortality prevented your death.").withStyle(ChatFormatting.GOLD));
                 return false;
             }
             return true;
         });
 
-        ServerTickEvents.END_SERVER_TICK.register(s -> {
-            for (ServerPlayerEntity player : s.getPlayerManager().getPlayerList()) {
-                UUID id = player.getUuid();
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                UUID id = player.getUUID();
                 if (!FROZEN.contains(id)) continue;
-                FreezePosition pos = FREEZE_POSITIONS.computeIfAbsent(id,
-                        ignored -> new FreezePosition(player.getX(), player.getY(), player.getZ(), player.getYaw(), player.getPitch()));
-                player.requestTeleport(pos.x(), pos.y(), pos.z());
-                player.setVelocity(0.0, 0.0, 0.0);
+                FreezePosition pos = FREEZE_POSITIONS.computeIfAbsent(id, ignored ->
+                        new FreezePosition(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+                player.snapTo(pos.x(), pos.y(), pos.z(), pos.yaw(), pos.pitch());
+                player.setDeltaMovement(Vec3.ZERO);
             }
         });
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            dispatcher.register(literal("immortal").requires(src -> src.hasPermissionLevel(2))
-                    .then(argument("player", StringArgumentType.word())
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
+            dispatcher.register(Commands.literal("immortal")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> toggleImmortal(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
-            dispatcher.register(literal("nick").requires(src -> src.hasPermissionLevel(2))
-                    .then(argument("player", StringArgumentType.word())
-                            .then(argument("nickname", StringArgumentType.word())
+
+            dispatcher.register(Commands.literal("nick")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("player", StringArgumentType.word())
+                            .then(Commands.argument("nickname", StringArgumentType.word())
                                     .executes(ctx -> setNickname(ctx.getSource(),
                                             StringArgumentType.getString(ctx, "player"),
                                             StringArgumentType.getString(ctx, "nickname"))))));
-            dispatcher.register(literal("randomnick").requires(src -> src.hasPermissionLevel(2))
-                    .then(argument("player", StringArgumentType.word())
+
+            dispatcher.register(Commands.literal("randomnick")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> randomNickname(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
-            dispatcher.register(literal("resetnick").requires(src -> src.hasPermissionLevel(2))
-                    .then(argument("player", StringArgumentType.word())
+
+            dispatcher.register(Commands.literal("resetnick")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> resetNickname(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
-            dispatcher.register(literal("freeze").requires(src -> src.hasPermissionLevel(2))
-                    .then(argument("player", StringArgumentType.word())
+
+            dispatcher.register(Commands.literal("freeze")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> toggleFreeze(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
         });
 
-        LOGGER.info("Rewrite SMP Utilities initialized. Commands: /immortal, /nick, /randomnick, /resetnick, /freeze");
+        LOGGER.info("Rewrite SMP Utilities initialized: /immortal, /nick, /randomnick, /resetnick, /freeze");
     }
 
-    private static int toggleImmortal(ServerCommandSource source, String targetName) {
-        ServerPlayerEntity target = findPlayer(targetName);
+    private static boolean isModerator(CommandSourceStack source) {
+        return source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR);
+    }
+
+    private static int toggleImmortal(CommandSourceStack source, String targetName) {
+        ServerPlayer target = findPlayer(source.getServer(), targetName);
         if (target == null) return playerNotOnline(source, targetName);
         boolean enabled;
-        if (IMMORTAL.add(target.getUuid())) enabled = true;
-        else { IMMORTAL.remove(target.getUuid()); enabled = false; }
+        if (IMMORTAL.add(target.getUUID())) enabled = true;
+        else { IMMORTAL.remove(target.getUUID()); enabled = false; }
         saveState();
         boolean result = enabled;
-        source.sendFeedback(() -> Text.literal("Immortality " + (result ? "enabled" : "disabled") + " for " + target.getName().getString()), true);
-        log(source, "immortal=" + enabled + " target=" + target.getUuid());
+        source.sendSuccess(() -> Component.literal("Immortality " + (result ? "enabled" : "disabled")
+                + " for " + target.getName().getString()), true);
+        log(source, "immortal=" + enabled + " target=" + target.getUUID());
         return 1;
     }
 
-    private static int setNickname(ServerCommandSource source, String targetName, String nickname) {
+    private static int setNickname(CommandSourceStack source, String targetName, String nickname) {
         if (!validNickname(nickname)) {
-            source.sendError(Text.literal("Nickname must be 3-16 characters: letters, numbers, and underscores only."));
+            source.sendFailure(Component.literal("Nickname must be 3-16 characters: letters, numbers, and underscores only."));
             return 0;
         }
-        ServerPlayerEntity target = findPlayer(targetName);
+        ServerPlayer target = findPlayer(source.getServer(), targetName);
         if (target == null) return playerNotOnline(source, targetName);
-        NICKS.put(target.getUuid(), nickname);
+        NICKS.put(target.getUUID(), nickname);
         applyNickname(target);
         saveState();
-        source.sendFeedback(() -> Text.literal("Set " + target.getName().getString() + "'s nickname to " + nickname), true);
-        log(source, "nick target=" + target.getUuid() + " nickname=" + nickname);
+        source.sendSuccess(() -> Component.literal("Set " + target.getName().getString() + "'s nickname to " + nickname), true);
+        log(source, "nick target=" + target.getUUID() + " nickname=" + nickname);
         return 1;
     }
 
-    private static int randomNickname(ServerCommandSource source, String targetName) {
-        ServerPlayerEntity target = findPlayer(targetName);
+    private static int randomNickname(CommandSourceStack source, String targetName) {
+        ServerPlayer target = findPlayer(source.getServer(), targetName);
         if (target == null) return playerNotOnline(source, targetName);
         if (nicknamePool.isEmpty()) {
-            source.sendError(Text.literal("The nickname pool is empty. Check config/rewritesmp_utilities/random-nicks.txt."));
+            source.sendFailure(Component.literal("The nickname pool is empty. Check config/rewritesmp_utilities/random-nicks.txt."));
             return 0;
         }
         String nickname = nicknamePool.get(RANDOM.nextInt(nicknamePool.size()));
-        NICKS.put(target.getUuid(), nickname);
+        NICKS.put(target.getUUID(), nickname);
         applyNickname(target);
         saveState();
-        source.sendFeedback(() -> Text.literal("Random nickname for " + target.getName().getString() + ": " + nickname), true);
-        log(source, "randomnick target=" + target.getUuid() + " nickname=" + nickname);
+        source.sendSuccess(() -> Component.literal("Random nickname for " + target.getName().getString() + ": " + nickname), true);
+        log(source, "randomnick target=" + target.getUUID() + " nickname=" + nickname);
         return 1;
     }
 
-    private static int resetNickname(ServerCommandSource source, String targetName) {
-        ServerPlayerEntity target = findPlayer(targetName);
+    private static int resetNickname(CommandSourceStack source, String targetName) {
+        ServerPlayer target = findPlayer(source.getServer(), targetName);
         if (target == null) return playerNotOnline(source, targetName);
-        NICKS.remove(target.getUuid());
-        target.setPlayerListName(null);
+        NICKS.remove(target.getUUID());
+        target.setTabListDisplayName(null);
         saveState();
-        source.sendFeedback(() -> Text.literal("Reset nickname for " + target.getName().getString()), true);
-        log(source, "resetnick target=" + target.getUuid());
+        source.sendSuccess(() -> Component.literal("Reset nickname for " + target.getName().getString()), true);
+        log(source, "resetnick target=" + target.getUUID());
         return 1;
     }
 
-    private static int toggleFreeze(ServerCommandSource source, String targetName) {
-        ServerPlayerEntity target = findPlayer(targetName);
+    private static int toggleFreeze(CommandSourceStack source, String targetName) {
+        ServerPlayer target = findPlayer(source.getServer(), targetName);
         if (target == null) return playerNotOnline(source, targetName);
         boolean enabled;
-        if (FROZEN.add(target.getUuid())) {
-            FREEZE_POSITIONS.put(target.getUuid(), new FreezePosition(target.getX(), target.getY(), target.getZ(), target.getYaw(), target.getPitch()));
+        if (FROZEN.add(target.getUUID())) {
+            FREEZE_POSITIONS.put(target.getUUID(), new FreezePosition(target.getX(), target.getY(), target.getZ(), target.getYRot(), target.getXRot()));
             enabled = true;
         } else {
-            FROZEN.remove(target.getUuid());
-            FREEZE_POSITIONS.remove(target.getUuid());
+            FROZEN.remove(target.getUUID());
+            FREEZE_POSITIONS.remove(target.getUUID());
             enabled = false;
         }
         boolean result = enabled;
-        source.sendFeedback(() -> Text.literal("Freeze " + (result ? "enabled" : "disabled") + " for " + target.getName().getString()), true);
-        target.sendMessage(Text.literal(result ? "You have been frozen." : "You have been unfrozen.").formatted(Formatting.YELLOW));
-        log(source, "freeze=" + enabled + " target=" + target.getUuid());
+        source.sendSuccess(() -> Component.literal("Freeze " + (result ? "enabled" : "disabled")
+                + " for " + target.getName().getString()), true);
+        target.sendSystemMessage(Component.literal(result ? "You have been frozen." : "You have been unfrozen.").withStyle(ChatFormatting.YELLOW));
+        log(source, "freeze=" + enabled + " target=" + target.getUUID());
         return 1;
     }
 
@@ -200,18 +217,18 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return nickname.matches("[A-Za-z0-9_]{3,16}");
     }
 
-    private static int playerNotOnline(ServerCommandSource source, String name) {
-        source.sendError(Text.literal("Player is not online: " + name));
+    private static int playerNotOnline(CommandSourceStack source, String name) {
+        source.sendFailure(Component.literal("Player is not online: " + name));
         return 0;
     }
 
-    private static ServerPlayerEntity findPlayer(String name) {
-        return server == null ? null : server.getPlayerManager().getPlayer(name);
+    private static ServerPlayer findPlayer(MinecraftServer server, String name) {
+        return server.getPlayerList().getPlayerByName(name);
     }
 
-    private static void applyNickname(ServerPlayerEntity player) {
-        String nickname = NICKS.get(player.getUuid());
-        player.setPlayerListName(nickname == null ? null : Text.literal(nickname));
+    private static void applyNickname(ServerPlayer player) {
+        String nickname = NICKS.get(player.getUUID());
+        player.setTabListDisplayName(nickname == null ? null : Component.literal(nickname));
     }
 
     private static void copyDefault(String filename) throws IOException {
@@ -230,7 +247,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
                 String[] parts = line.split("\\t", 3);
                 if (parts.length < 2) continue;
                 UUID id = UUID.fromString(parts[1]);
-                if (parts[0].equals("nick") && parts.length == 3) NICKS.put(id, parts[2]);
+                if (parts[0].equals("nick") && parts.length == 3 && validNickname(parts[2])) NICKS.put(id, parts[2]);
                 if (parts[0].equals("immortal")) IMMORTAL.add(id);
             }
         } catch (Exception e) {
@@ -249,10 +266,11 @@ public final class RewriteSMPUtilities implements ModInitializer {
         }
     }
 
-    private static void log(ServerCommandSource source, String action) {
+    private static void log(CommandSourceStack source, String action) {
         try {
-            Files.writeString(DATA.resolve("admin-actions.log"), "[" + new Date() + "] " + source.getName() + " " + action + System.lineSeparator(),
-                    StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            Files.writeString(DATA.resolve("admin-actions.log"), "[" + new Date() + "] "
+                            + source.getTextName() + " " + action + System.lineSeparator(),
+                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
             LOGGER.warning("Could not write admin log: " + e.getMessage());
         }
