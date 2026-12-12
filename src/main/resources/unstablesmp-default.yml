@@ -1,0 +1,180 @@
+language:
+  default: "en"
+  use-player-locale: true
+  fallback: "en"
+storage:
+  player-data-file: "playerdata.yml"
+nickname-command-resolver:
+  enabled: true
+  debug: false
+  ignored-commands: ["nick", "nickname", "smp"]
+  replace-all-exact-player-args-for-unknown-commands: false
+  reserved-names: ["server", "console"]
+  commands:
+    tp:
+      player-args: [0, 1]
+    teleport:
+      player-args: [0, 1]
+    minecraft:tp:
+      player-args: [0, 1]
+    minecraft:teleport:
+      player-args: [0, 1]
+    give:
+      player-args: [0]
+    minecraft:give:
+      player-args: [0]
+    gamemode:
+      player-args: [1]
+    minecraft:gamemode:
+      player-args: [1]
+    kill:
+      player-args: [0]
+    minecraft:kill:
+      player-args: [0]
+    clear:
+      player-args: [0]
+    minecraft:clear:
+      player-args: [0]
+    effect:
+      player-args: [1]
+    minecraft:effect:
+      player-args: [1]
+    enchant:
+      player-args: [0]
+    minecraft:enchant:
+      player-args: [0]
+    ban:
+      player-args: [0]
+    minecraft:ban:
+      player-args: [0]
+    pardon:
+      player-args: [0]
+    minecraft:pardon:
+      player-args: [0]
+    kick:
+      player-args: [0]
+    minecraft:kick:
+      player-args: [0]
+    msg:
+      player-args: [0]
+    tell:
+      player-args: [0]
+    w:
+      player-args: [0]
+    whisper:
+      player-args: [0]
+    minecraft:msg:
+      player-args: [0]
+    minecraft:tell:
+      player-args: [0]
+    minecraft:w:
+      player-args: [0]
+death:
+  reset-nick-on-death: false
+  reset-skin-on-death: false
+deathban:
+  enabled: true
+  reason: "You died with a Hardcore Plugin"
+  duration-seconds: -1
+  use-fake-name-in-messages: true
+  hide-real-name-when-nicked: true
+  hide-quit-message-on-deathban: true
+death-ban:
+  enabled: true
+  reason: "You died with a Hardcore Plugin"
+skins:
+  enabled: true
+  fetch-timeout-seconds: 5
+  cache-enabled: true
+  cache-expire-minutes: 60
+  debug: false
+recording-mode:
+  enabled: false
+  messages:
+    show-join-messages: false
+    show-leave-messages: true
+    show-death-messages: false
+    show-kill-messages: true
+    show-advancement-messages: false
+  commands:
+    block-social-commands: true
+    hide-command-feedback: true
+    hide-admin-command-feedback: true
+    allow-admin-bypass: true
+    blocked-commands: ["me", "msg", "tell", "w", "whisper", "reply", "r", "teammsg", "tm", "minecraft:me", "minecraft:msg", "minecraft:tell", "minecraft:w"]
+  blocked-command-message: "&cThis command is disabled during recording mode."
+self-recording-mode:
+  enabled-by-default: false
+  hide-command-feedback: true
+  hide-admin-command-feedback: true
+  hide-own-command-feedback: true
+  hide-other-admin-command-feedback: true
+  hide-social-command-feedback: true
+random-nick:
+  enabled: true
+  nick-list-file: "random-nicks.txt"
+  max-nick-length: 16
+  allowed-regex: "^[a-zA-Z0-9_]{3,16}$"
+  skip-operators: true
+  skip-already-nicked: true
+  skip-players-with-permission: true
+  bypass-permission: "unstablesmp.randomnick.exempt"
+  allow-partial-randomize-all: false
+  clear-manual-nicks-with-clear-all: false
+  keep-random-nick-after-relog: true
+  reserve-random-nicks-from-offline-data: true
+  debug: false
+admin-logs:
+  enabled: true
+  file: "admin-actions.log"
+  log-gui-actions: true
+  log-command-actions: true
+armor-damage-multiplier:
+  enabled: false
+  multiplier: 2.0
+  only-player-damage: true
+  affect-operators: false
+  affect-non-operators: true
+  ignore-creative-mode: true
+  ignore-spectator-mode: true
+backups:
+  enabled: true
+  max-backups: 10
+  backup-on-start: true
+proximity-messages:
+  enabled: true
+  distance: 500
+death-sound:
+  enabled: true
+  distance: 500
+  sound: ENTITY_WITHER_SPAWN
+keep-inventory:
+  enabled: true
+resource-pack:
+  enabled: true
+  required: true
+  prompt: "§cHardcore Hearts Resource Pack Required!"
+chat-restriction:
+  enabled: false
+fast-regen:
+  enabled: true
+  saturation-multiplier: 2.0
+  regen-interval-ticks: 20
+anti-armor-break:
+  enabled: true
+  min-durability: 1
+server-freeze:
+  enabled: false
+record-mode:
+  only-you: false
+  global: false
+optimization:
+  enabled: false
+  view-distance: 2
+  simulation-distance: 2
+  entity-tracking-range: 32
+randomizer:
+  enabled: false
+  interval: 300
+  change-nick: true
+  change-skin: false

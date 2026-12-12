@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "rewritesmp_utilities",
+  "version": "${version}",
+  "name": "Rewrite SMP Utilities",
+  "description": "A focused Fabric implementation of immortal, nick, randomnick, resetnick, and freeze commands.",
+  "authors": ["Rewrite SMP"],
+  "environment": "server",
+  "entrypoints": { "main": ["com.rewritesmp.utilities.RewriteSMPUtilities"] },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
