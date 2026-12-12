@@ -186,7 +186,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
         ServerPlayer target = findPlayer(source.getServer(), targetName);
         if (target == null) return playerNotOnline(source, targetName);
         NICKS.remove(target.getUUID());
-        target.setTabListDisplayName(null);
+        target.setCustomName(null); target.setCustomNameVisible(false);
         saveState();
         source.sendSuccess(() -> Component.literal("Reset nickname for " + target.getName().getString()), true);
         log(source, "resetnick target=" + target.getUUID());
@@ -228,7 +228,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
 
     private static void applyNickname(ServerPlayer player) {
         String nickname = NICKS.get(player.getUUID());
-        player.setTabListDisplayName(nickname == null ? null : Component.literal(nickname));
+        player.setCustomName(nickname == null ? null : Component.literal(nickname)); player.setCustomNameVisible(nickname != null);
     }
 
     private static void copyDefault(String filename) throws IOException {
