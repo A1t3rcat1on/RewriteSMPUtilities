@@ -1,19 +1,26 @@
-# Rewrite SMP Utilities
+# Rewrite SMP Utilities — V3
 
 Target: Minecraft 26.2, Fabric, Java 25.
 
 ## Commands
 
-Every command from this mod starts with `/rw`, so type `/rw` in chat to find the mod's commands through autocomplete. All commands require operator/moderator permission and target an online player.
+All commands require moderator/operator permission. Player arguments accept an online username or selector:
 
-- `/rwimmortal <player>` — toggles death prevention for that player; saved by UUID.
-- `/rwnick <player> <nickname>` — sets a custom name (3–16 letters, digits, or underscores); saved by UUID.
-- `/rwrandomnick <player>` — chooses a nickname from `config/rewritesmp_utilities/random-nicks.txt`.
-- `/rwresetnick <player>` — removes the custom nickname.
-- `/rwfreeze <player>` — toggles a position lock. Freeze is session-only and clears on reconnect/server restart.
+- `@a` — all online players
+- `@s` — command executor (player only)
+- `@p` — nearest online player
+- `@r` — one random online player
 
-The nickname pool is copied to `config/rewritesmp_utilities/random-nicks.txt` on first startup. Edit it to customize random names.
+Commands:
+- `/rwimmortal <player|selector>` — toggle silent death prevention; saved by UUID.
+- `/rwnick <player|selector> <nickname>` — set a nickname (3–16 letters, digits, or underscores); saved by UUID.
+- `/rwrandomnick <player|selector>` — assign random nicknames from the config pool.
+- `/rwresetnick <player|selector>` — remove nicknames.
+- `/rwfreeze <player|selector>` — lock position while allowing camera rotation; session-only.
+- `/rwdeathkick <on|off>` — kick non-operators when they die. This is a kick, not a ban; players can rejoin. Setting persists across restarts and defaults to off.
+
+The nickname pool is copied to `config/rewritesmp_utilities/random-nicks.txt` on first startup. Edit it to customize random names. Names containing Jxlt or Alt3rcat1on are excluded.
 
 ## Build
 
-The GitHub Actions workflow in `.github/workflows/build.yml` builds with Java 25 and uploads the JAR as a workflow artifact. Open the repository's Actions tab, select the latest successful build, and download its artifact.
+GitHub Actions builds with Java 25 and uploads the main JAR as the artifact `RewriteSMPUtilitiesV3.zip`.
