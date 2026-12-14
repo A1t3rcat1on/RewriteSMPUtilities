@@ -3,7 +3,7 @@
   "id": "rewritesmp_utilities",
   "version": "${version}",
   "name": "Rewrite SMP Utilities",
-  "description": "A focused Fabric implementation of immortal, nick, randomnick, resetnick, and freeze commands.",
+  "description": "Silent immortality, selector-aware nick and freeze commands, and optional death kick for Minecraft 26.2.",
   "authors": ["Rewrite SMP"],
   "environment": "server",
   "entrypoints": { "main": ["com.rewritesmp.utilities.RewriteSMPUtilities"] },
