@@ -4,13 +4,22 @@
   "version": "${version}",
   "name": "Rewrite SMP Utilities",
   "description": "Silent immortality, selector-aware nick and freeze commands, and optional death kick for Minecraft 26.2.",
-  "authors": ["Rewrite SMP"],
+  "authors": [
+    "Rewrite SMP"
+  ],
   "environment": "server",
-  "entrypoints": { "main": ["com.rewritesmp.utilities.RewriteSMPUtilities"] },
+  "entrypoints": {
+    "main": [
+      "com.rewritesmp.utilities.RewriteSMPUtilities"
+    ]
+  },
   "depends": {
     "fabricloader": ">=0.19.3",
     "minecraft": "26.2",
     "java": ">=25",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "rewritesmp_utilities.mixins.json"
+  ]
 }
