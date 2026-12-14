@@ -1,6 +1,7 @@
 package com.rewritesmp.utilities;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -93,7 +94,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (entity instanceof ServerPlayer player && deathKickEnabled
                     && !player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) {
-                player.connection.disconnect(Component.literal("You died and were kicked from the server. You are not banned and may rejoin."));
+                player.connection.disconnect(Component.literal("You died and were kicked from the server."));
             }
         });
 
@@ -111,31 +112,31 @@ public final class RewriteSMPUtilities implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
             dispatcher.register(Commands.literal("rwimmortal")
                     .requires(RewriteSMPUtilities::isModerator)
-                    .then(Commands.argument("player", StringArgumentType.word())
-                            .executes(ctx -> toggleImmortal(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
+                    .then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> toggleImmortal(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player"))))));
 
             dispatcher.register(Commands.literal("rwnick")
                     .requires(RewriteSMPUtilities::isModerator)
-                    .then(Commands.argument("player", StringArgumentType.word())
+                    .then(Commands.argument("player", EntityArgument.players())
                             .then(Commands.argument("nickname", StringArgumentType.word())
                                     .executes(ctx -> setNickname(ctx.getSource(),
-                                            StringArgumentType.getString(ctx, "player"),
+                                            List.copyOf(EntityArgument.getPlayers(ctx, "player")),
                                             StringArgumentType.getString(ctx, "nickname"))))));
 
             dispatcher.register(Commands.literal("rwrandomnick")
                     .requires(RewriteSMPUtilities::isModerator)
-                    .then(Commands.argument("player", StringArgumentType.word())
-                            .executes(ctx -> randomNickname(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
+                    .then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> randomNickname(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player"))))));
 
             dispatcher.register(Commands.literal("rwresetnick")
                     .requires(RewriteSMPUtilities::isModerator)
-                    .then(Commands.argument("player", StringArgumentType.word())
-                            .executes(ctx -> resetNickname(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
+                    .then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> resetNickname(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player"))))));
 
             dispatcher.register(Commands.literal("rwfreeze")
                     .requires(RewriteSMPUtilities::isModerator)
-                    .then(Commands.argument("player", StringArgumentType.word())
-                            .executes(ctx -> toggleFreeze(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
+                    .then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> toggleFreeze(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player"))))));
 
             dispatcher.register(Commands.literal("rwdeathkick")
                     .requires(RewriteSMPUtilities::isModerator)
@@ -150,9 +151,8 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR);
     }
 
-    private static int toggleImmortal(CommandSourceStack source, String selector) {
-        List<ServerPlayer> targets = findPlayers(source, selector);
-        if (targets.isEmpty()) return playerNotOnline(source, selector);
+    private static int toggleImmortal(CommandSourceStack source, List<ServerPlayer> targets) {
+        if (targets.isEmpty()) return 0;
         for (ServerPlayer target : targets) {
             boolean enabled = IMMORTAL.add(target.getUUID());
             if (!enabled) IMMORTAL.remove(target.getUUID());
@@ -163,13 +163,12 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return targets.size();
     }
 
-        private static int setNickname(CommandSourceStack source, String selector, String nickname) {
+        private static int setNickname(CommandSourceStack source, List<ServerPlayer> targets, String nickname) {
         if (!validNickname(nickname)) {
             source.sendFailure(Component.literal("Nickname must be 3-16 characters: letters, numbers, and underscores only; Jxlt/Alt3rcat1on variants are reserved."));
             return 0;
         }
-        List<ServerPlayer> targets = findPlayers(source, selector);
-        if (targets.isEmpty()) return playerNotOnline(source, selector);
+        if (targets.isEmpty()) return 0;
         for (ServerPlayer target : targets) {
             NICKS.put(target.getUUID(), nickname);
             applyNickname(target);
@@ -180,9 +179,8 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return targets.size();
     }
 
-        private static int randomNickname(CommandSourceStack source, String selector) {
-        List<ServerPlayer> targets = findPlayers(source, selector);
-        if (targets.isEmpty()) return playerNotOnline(source, selector);
+        private static int randomNickname(CommandSourceStack source, List<ServerPlayer> targets) {
+        if (targets.isEmpty()) return 0;
         if (nicknamePool.isEmpty()) {
             source.sendFailure(Component.literal("The nickname pool is empty. Check config/rewritesmp_utilities/random-nicks.txt."));
             return 0;
@@ -198,9 +196,8 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return targets.size();
     }
 
-        private static int resetNickname(CommandSourceStack source, String selector) {
-        List<ServerPlayer> targets = findPlayers(source, selector);
-        if (targets.isEmpty()) return playerNotOnline(source, selector);
+        private static int resetNickname(CommandSourceStack source, List<ServerPlayer> targets) {
+        if (targets.isEmpty()) return 0;
         for (ServerPlayer target : targets) {
             NICKS.remove(target.getUUID());
             target.setCustomName(null);
@@ -212,9 +209,8 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return targets.size();
     }
 
-        private static int toggleFreeze(CommandSourceStack source, String selector) {
-        List<ServerPlayer> targets = findPlayers(source, selector);
-        if (targets.isEmpty()) return playerNotOnline(source, selector);
+        private static int toggleFreeze(CommandSourceStack source, List<ServerPlayer> targets) {
+        if (targets.isEmpty()) return 0;
         for (ServerPlayer target : targets) {
             boolean enabled;
             if (FROZEN.add(target.getUUID())) {
@@ -252,26 +248,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return !normalized.contains("jxlt") && !normalized.contains("alt3rcat1on");
     }
 
-        private static int playerNotOnline(CommandSourceStack source, String name) {
-        source.sendFailure(Component.literal("Player is not online: " + name));
-        return 0;
-    }
-
-    private static List<ServerPlayer> findPlayers(CommandSourceStack source, String selector) {
-        List<ServerPlayer> online = source.getServer().getPlayerList().getPlayers();
-        return switch (selector.toLowerCase(java.util.Locale.ROOT)) {
-            case "@a" -> List.copyOf(online);
-            case "@s" -> source.getEntity() instanceof ServerPlayer player ? List.of(player) : List.of();
-            case "@p" -> online.stream().min(java.util.Comparator.comparingDouble(player -> player.distanceToSqr(source.getPosition()))).map(List::of).orElseGet(List::of);
-            case "@r" -> online.isEmpty() ? List.of() : List.of(online.get(RANDOM.nextInt(online.size())));
-            default -> {
-                ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(selector);
-                yield player == null ? List.of() : List.of(player);
-            }
-        };
-    }
-
-    private static void loadDeathKickSetting() {
+        private static void loadDeathKickSetting() {
         Path file = DATA.resolve("death-kick.txt");
         try {
             if (Files.exists(file)) deathKickEnabled = Files.readString(file, StandardCharsets.UTF_8).trim().equalsIgnoreCase("on");
