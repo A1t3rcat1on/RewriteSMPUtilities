@@ -101,12 +101,12 @@ public final class RewriteSMPUtilities implements ModInitializer {
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
-            dispatcher.register(Commands.literal("immortal")
+            dispatcher.register(Commands.literal("rwimmortal")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> toggleImmortal(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
 
-            dispatcher.register(Commands.literal("nick")
+            dispatcher.register(Commands.literal("rwnick")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("player", StringArgumentType.word())
                             .then(Commands.argument("nickname", StringArgumentType.word())
@@ -114,23 +114,23 @@ public final class RewriteSMPUtilities implements ModInitializer {
                                             StringArgumentType.getString(ctx, "player"),
                                             StringArgumentType.getString(ctx, "nickname"))))));
 
-            dispatcher.register(Commands.literal("randomnick")
+            dispatcher.register(Commands.literal("rwrandomnick")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> randomNickname(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
 
-            dispatcher.register(Commands.literal("resetnick")
+            dispatcher.register(Commands.literal("rwresetnick")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> resetNickname(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
 
-            dispatcher.register(Commands.literal("freeze")
+            dispatcher.register(Commands.literal("rwfreeze")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("player", StringArgumentType.word())
                             .executes(ctx -> toggleFreeze(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
         });
 
-        LOGGER.info("Rewrite SMP Utilities initialized: /immortal, /nick, /randomnick, /resetnick, /freeze");
+        LOGGER.info("Rewrite SMP Utilities initialized: /rwimmortal, /rwnick, /rwrandomnick, /rwresetnick, /rwfreeze");
     }
 
     private static boolean isModerator(CommandSourceStack source) {
