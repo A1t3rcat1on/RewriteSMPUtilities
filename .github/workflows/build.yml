@@ -1,4 +1,4 @@
-name: Build Rewrite SMP Utilities (Java 25)
+name: Build Rewrite SMP Utilities V3 (Java 25)
 
 on:
   workflow_dispatch:
@@ -30,5 +30,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RewriteSMPUtilitiesV3
-          path: build/libs/rewritesmp-utilities-*.jar
+          path: |
+            build/libs/rewritesmp-utilities-*.jar
+            !build/libs/*-sources.jar
           if-no-files-found: error
