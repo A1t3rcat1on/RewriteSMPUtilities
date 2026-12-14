@@ -9,6 +9,12 @@ base {
     archivesName = project.archives_base_name
 }
 
+loom {
+    mixin {
+        defaultRefmapName = "rewritesmp_utilities-refmap.json"
+    }
+}
+
 repositories {
     mavenCentral()
 }
