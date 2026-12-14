@@ -29,6 +29,6 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: RewriteSMPUtilities-Fabric-26.2-Java25
-          path: build/libs/*.jar
+          name: RewriteSMPUtilitiesV3
+          path: build/libs/rewritesmp-utilities-*.jar
           if-no-files-found: error
