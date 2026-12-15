@@ -311,8 +311,9 @@ public final class RewriteSMPUtilities implements ModInitializer {
         }
 
         saveState();
+        final int changedCount = changed;
         source.sendSuccess(() -> Component.literal("Recording mode " + (enabled ? "enabled" : "disabled")
-                + " for " + changed + " player(s)."), true);
+                + " for " + changedCount + " player(s)."), true);
         return changed;
     }
 
