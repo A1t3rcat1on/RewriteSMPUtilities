@@ -1,4 +1,4 @@
-name: Build Rewrite SMP Utilities V5 (Java 25)
+name: Build Rewrite SMP Utilities V5.1 (Java 25)
 
 on:
   workflow_dispatch:
@@ -26,16 +26,18 @@ jobs:
       - name: Build mod
         run: gradle --no-daemon clean build
 
-      - name: Rename mod JAR
+      - name: Package V5.1 JAR and ZIP
         run: |
           JAR=$(find build/libs -maxdepth 1 -type f -name 'rewritesmp-utilities-*.jar' ! -name '*-sources.jar' | head -n 1)
           test -n "$JAR"
-          cp "$JAR" build/libs/RewriteSMPUtilitiesV5.jar
+          cp "$JAR" build/libs/RewriteSMPUtilitiesV5.1.jar
+          cd build/libs
+          zip -j RewriteSMPUtilitiesV5.1.zip RewriteSMPUtilitiesV5.1.jar
 
-      - name: Upload mod JAR
+      - name: Upload V5.1 ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: RewriteSMPUtilitiesV5
+          name: RewriteSMPUtilitiesV5.1
           path: |
-            build/libs/RewriteSMPUtilitiesV5.jar
+            build/libs/RewriteSMPUtilitiesV5.1.zip
           if-no-files-found: error
