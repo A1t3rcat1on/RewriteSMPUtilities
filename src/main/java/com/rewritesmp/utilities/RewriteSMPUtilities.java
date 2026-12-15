@@ -273,7 +273,6 @@ public final class RewriteSMPUtilities implements ModInitializer {
         String nickname = NICKS.get(player.getUUID());
         player.setCustomName(nickname == null ? null : Component.literal(nickname));
         player.setCustomNameVisible(nickname != null);
-        player.setTabListDisplayName(nickname == null ? null : Component.literal(nickname));
     }
 
     private static void copyDefault(String filename) throws IOException {
