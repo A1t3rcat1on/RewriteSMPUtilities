@@ -1,4 +1,4 @@
-name: Build Rewrite SMP Utilities V4 (Java 25)
+name: Build Rewrite SMP Utilities V5 (Java 25)
 
 on:
   workflow_dispatch:
@@ -30,12 +30,12 @@ jobs:
         run: |
           JAR=$(find build/libs -maxdepth 1 -type f -name 'rewritesmp-utilities-*.jar' ! -name '*-sources.jar' | head -n 1)
           test -n "$JAR"
-          cp "$JAR" build/libs/RewriteSMPUtilitiesV4.jar
+          cp "$JAR" build/libs/RewriteSMPUtilitiesV5.jar
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: RewriteSMPUtilitiesV4
+          name: RewriteSMPUtilitiesV5
           path: |
-            build/libs/RewriteSMPUtilitiesV4.jar
+            build/libs/RewriteSMPUtilitiesV5.jar
           if-no-files-found: error
