@@ -155,12 +155,18 @@ public final class RewriteSMPUtilities implements ModInitializer {
             dispatcher.register(Commands.literal("rwdeathkick")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("state", StringArgumentType.word())
+                            .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(List.of("on", "off"), builder))
                             .executes(ctx -> setDeathKick(ctx.getSource(), StringArgumentType.getString(ctx, "state")))));
 
             dispatcher.register(Commands.literal("rwrecording")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("state", StringArgumentType.word())
-                            .executes(ctx -> setRecordingMode(ctx.getSource(), StringArgumentType.getString(ctx, "state")))));
+                            .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(List.of("on", "off"), builder))
+                            .executes(ctx -> setRecordingModeForSelf(ctx.getSource(), StringArgumentType.getString(ctx, "state")))
+                            .then(Commands.argument("players", EntityArgument.players())
+                                    .executes(ctx -> setRecordingMode(ctx.getSource(),
+                                            StringArgumentType.getString(ctx, "state"),
+                                            List.copyOf(EntityArgument.getPlayers(ctx, "players")))))));
         });
 
         LOGGER.info("Rewrite SMP Utilities initialized: /rwimmortal, /rwnick, /rwrandomnick, /rwresetnick, /rwfreeze");
@@ -275,24 +281,39 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return targets.size();
     }
 
-    private static int setRecordingMode(CommandSourceStack source, String state) {
+    private static int setRecordingModeForSelf(CommandSourceStack source, String state) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("Usage: /rwrecording <on|off> [players]"));
+            return 0;
+        }
+        return setRecordingMode(source, state, List.of(player));
+    }
+
+    private static int setRecordingMode(CommandSourceStack source, String state, List<ServerPlayer> targets) {
         if (!state.equalsIgnoreCase("on") && !state.equalsIgnoreCase("off")) {
-            source.sendFailure(Component.literal("Usage: /rwrecording <on|off>"));
+            source.sendFailure(Component.literal("Usage: /rwrecording <on|off> [players]"));
             return 0;
         }
+        if (targets.isEmpty()) return 0;
+
         boolean enabled = state.equalsIgnoreCase("on");
-        ServerPlayer target = source.getPlayer();
-        if (target == null) {
-            source.sendFailure(Component.literal("Run this command as a player to change your own recording filter."));
-            return 0;
+        int changed = 0;
+        for (ServerPlayer target : targets) {
+            if (enabled) RECORDING_MODE.add(target.getUUID());
+            else RECORDING_MODE.remove(target.getUUID());
+
+            target.sendSystemMessage(Component.literal(enabled
+                    ? "Recording mode enabled: only death, kill, and leave messages will appear in chat."
+                    : "Recording mode disabled: normal chat is visible again.").withStyle(ChatFormatting.YELLOW));
+            log(source, "recording=" + enabled + " target=" + target.getUUID());
+            changed++;
         }
-        if (enabled) RECORDING_MODE.add(target.getUUID()); else RECORDING_MODE.remove(target.getUUID());
+
         saveState();
-        target.sendSystemMessage(Component.literal(enabled
-                ? "Recording mode enabled: only death, kill, and leave messages will appear in chat."
-                : "Recording mode disabled: normal chat is visible again.").withStyle(ChatFormatting.YELLOW));
-        log(source, "recording=" + enabled + " target=" + target.getUUID());
-        return 1;
+        source.sendSuccess(() -> Component.literal("Recording mode " + (enabled ? "enabled" : "disabled")
+                + " for " + changed + " player(s)."), true);
+        return changed;
     }
 
     private static int setDeathKick(CommandSourceStack source, String state) {
