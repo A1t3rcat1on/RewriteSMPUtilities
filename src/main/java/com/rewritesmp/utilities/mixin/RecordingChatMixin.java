@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
-import net.minecraft.server.network.ServerCommonNetworkHandler;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Locale;
 
-@Mixin(ServerCommonNetworkHandler.class)
+@Mixin(ServerCommonPacketListenerImpl.class)
 public abstract class RecordingChatMixin {
     @Shadow
     protected abstract GameProfile playerProfile();
@@ -24,7 +24,7 @@ public abstract class RecordingChatMixin {
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"), cancellable = true)
     private void rewritesmp$recordingFilter(Packet<?> packet, CallbackInfo ci) {
         GameProfile profile = playerProfile();
-        if (profile == null || !RewriteSMPUtilities.isRecording(profile.getId())) return;
+        if (profile == null || !RewriteSMPUtilities.isRecording(profile.id())) return;
         if (packet instanceof ClientboundPlayerCombatKillPacket) return;
         if (packet instanceof ClientboundPlayerChatPacket || packet instanceof ClientboundDisguisedChatPacket) {
             ci.cancel();
