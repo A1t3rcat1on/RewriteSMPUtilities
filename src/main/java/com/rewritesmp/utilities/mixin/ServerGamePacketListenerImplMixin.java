@@ -18,6 +18,7 @@ public abstract class ServerGamePacketListenerImplMixin {
 
     @Inject(method = "broadcastChatMessage", at = @At("HEAD"), cancellable = true)
     private void rewritesmp$nicknameChat(PlayerChatMessage message, CallbackInfo ci) {
+        if (RewriteSMPUtilities.isChatMuted(player.getUUID())) { ci.cancel(); return; }
         String nickname = RewriteSMPUtilities.getNickname(player.getUUID());
         if (nickname == null) return;
         player.level().getServer().getPlayerList().broadcastChatMessage(
