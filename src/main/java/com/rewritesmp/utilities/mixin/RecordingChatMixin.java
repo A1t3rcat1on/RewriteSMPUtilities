@@ -1,39 +1,36 @@
 package com.rewritesmp.utilities.mixin;
 
 import com.rewritesmp.utilities.RewriteSMPUtilities;
+import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Recording mode filters messages before signed packets are sent.
- *
- * Signed player chat is filtered through ServerPlayer.shouldFilterMessageTo,
- * which is the same recipient-level path used by vanilla chat visibility.
- * This keeps the sender/recipient last-seen acknowledgement ledgers aligned.
- *
- * Unsigned system messages are filtered at ServerPlayer.sendSystemMessage.
+ * Filters chat at the recipient's actual send points.
+ * Cancelling before send means hidden signed chat never reaches the client
+ * and therefore cannot desynchronize its last-seen message acknowledgements.
  */
 @Mixin(ServerPlayer.class)
 public abstract class RecordingChatMixin {
     @Inject(
-            method = "shouldFilterMessageTo(Lnet/minecraft/server/level/ServerPlayer;)Z",
+            method = "sendChatMessage(Lnet/minecraft/network/chat/OutgoingChatMessage;ZLnet/minecraft/network/chat/ChatType$Bound;)V",
             at = @At("HEAD"),
             cancellable = true
     )
     private void rewritesmp$filterSignedChatForRecordingPlayers(
-            ServerPlayer recipient,
-            CallbackInfoReturnable<Boolean> cir
+            OutgoingChatMessage message,
+            boolean filtered,
+            ChatType.Bound chatType,
+            CallbackInfo ci
     ) {
-        if (RewriteSMPUtilities.isRecording(recipient.getUUID())) {
-            // Returning true prevents the signed chat packet from being sent
-            // or added to this recipient's last-seen acknowledgement window.
-            cir.setReturnValue(true);
+        if (isRecordingPlayer()) {
+            ci.cancel();
         }
     }
 
@@ -77,7 +74,7 @@ public abstract class RecordingChatMixin {
             }
         }
 
-        // Keep the confirmation visible when the player toggles recording mode.
+        // Keep the confirmation visible when recording mode is toggled.
         String plainText = message.getString();
         return plainText.startsWith("Recording mode enabled:")
                 || plainText.startsWith("Recording mode disabled:");
