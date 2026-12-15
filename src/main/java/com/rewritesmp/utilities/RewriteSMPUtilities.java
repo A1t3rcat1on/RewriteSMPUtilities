@@ -44,6 +44,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
     private static final Set<UUID> FROZEN = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> CHAT_MUTED = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> VC_MUTED = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> RECORDING_MODE = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, String> NICKS = new ConcurrentHashMap<>();
     private static final Map<UUID, FreezePosition> FREEZE_POSITIONS = new ConcurrentHashMap<>();
     private static final Random RANDOM = new Random();
@@ -163,6 +164,11 @@ public final class RewriteSMPUtilities implements ModInitializer {
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("state", StringArgumentType.word())
                             .executes(ctx -> setDeathKick(ctx.getSource(), StringArgumentType.getString(ctx, "state")))));
+
+            dispatcher.register(Commands.literal("rwrecording")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("state", StringArgumentType.word())
+                            .executes(ctx -> setRecordingMode(ctx.getSource(), StringArgumentType.getString(ctx, "state")))));
         });
 
         LOGGER.info("Rewrite SMP Utilities initialized: /rwimmortal, /rwnick, /rwrandomnick, /rwresetnick, /rwfreeze");
@@ -170,6 +176,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
 
     public static boolean isChatMuted(UUID playerId) { return CHAT_MUTED.contains(playerId); }
     public static boolean isVoiceMuted(UUID playerId) { return VC_MUTED.contains(playerId); }
+    public static boolean isRecording(UUID playerId) { return RECORDING_MODE.contains(playerId); }
 
     private static int broadcast(CommandSourceStack source, String message) {
         if (message.isBlank()) { source.sendFailure(Component.literal("Usage: /rwbroadcast <message>")); return 0; }
@@ -182,14 +189,18 @@ public final class RewriteSMPUtilities implements ModInitializer {
 
     private static int setMuted(CommandSourceStack source, List<ServerPlayer> targets, boolean muted, boolean voice) {
         Set<UUID> set = voice ? VC_MUTED : CHAT_MUTED;
+        int changed = 0;
         for (ServerPlayer target : targets) {
+            if (target.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) continue;
             if (muted) set.add(target.getUUID()); else set.remove(target.getUUID());
             target.sendSystemMessage(Component.literal((voice ? "Voice chat" : "Chat") + (muted ? " muted by a moderator." : " unmuted by a moderator.")).withStyle(ChatFormatting.YELLOW));
             log(source, (voice ? "vcmute=" : "chatmute=") + muted + " target=" + target.getUUID());
+            changed++;
         }
         saveState();
-        source.sendSuccess(() -> Component.literal((voice ? "Voice chat" : "Chat") + (muted ? " muted for " : " unmuted for ") + targets.size() + " player(s)."), true);
-        return targets.size();
+        final int changedCount = changed;
+        source.sendSuccess(() -> Component.literal((voice ? "Voice chat" : "Chat") + (muted ? " muted for " : " unmuted for ") + changedCount + " regular player(s). Operators were skipped."), true);
+        return changedCount;
     }
 
     private static boolean isModerator(CommandSourceStack source) {
@@ -274,6 +285,26 @@ public final class RewriteSMPUtilities implements ModInitializer {
         return targets.size();
     }
 
+    private static int setRecordingMode(CommandSourceStack source, String state) {
+        if (!state.equalsIgnoreCase("on") && !state.equalsIgnoreCase("off")) {
+            source.sendFailure(Component.literal("Usage: /rwrecording <on|off>"));
+            return 0;
+        }
+        boolean enabled = state.equalsIgnoreCase("on");
+        ServerPlayer target = source.getPlayer();
+        if (target == null) {
+            source.sendFailure(Component.literal("Run this command as a player to change your own recording filter."));
+            return 0;
+        }
+        if (enabled) RECORDING_MODE.add(target.getUUID()); else RECORDING_MODE.remove(target.getUUID());
+        saveState();
+        target.sendSystemMessage(Component.literal(enabled
+                ? "Recording mode enabled: only death, kill, and leave messages will appear in chat."
+                : "Recording mode disabled: normal chat is visible again.").withStyle(ChatFormatting.YELLOW));
+        log(source, "recording=" + enabled + " target=" + target.getUUID());
+        return 1;
+    }
+
     private static int setDeathKick(CommandSourceStack source, String state) {
         if (!state.equalsIgnoreCase("on") && !state.equalsIgnoreCase("off")) {
             source.sendFailure(Component.literal("Usage: /rwdeathkick <on|off>"));
@@ -340,6 +371,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
                 if (parts[0].equals("immortal")) IMMORTAL.add(id);
                 if (parts[0].equals("chatmute")) CHAT_MUTED.add(id);
                 if (parts[0].equals("vcmute")) VC_MUTED.add(id);
+                if (parts[0].equals("recording")) RECORDING_MODE.add(id);
             }
         } catch (Exception e) {
             LOGGER.warning("Could not load player state: " + e.getMessage());
@@ -351,6 +383,9 @@ public final class RewriteSMPUtilities implements ModInitializer {
             List<String> lines = new ArrayList<>();
             NICKS.forEach((id, nickname) -> lines.add("nick\t" + id + "\t" + nickname));
             IMMORTAL.forEach(id -> lines.add("immortal\t" + id));
+            CHAT_MUTED.forEach(id -> lines.add("chatmute\t" + id));
+            VC_MUTED.forEach(id -> lines.add("vcmute\t" + id));
+            RECORDING_MODE.forEach(id -> lines.add("recording\t" + id));
             Files.write(DATA.resolve("player-state.txt"), lines, StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOGGER.warning("Could not save player state: " + e.getMessage());

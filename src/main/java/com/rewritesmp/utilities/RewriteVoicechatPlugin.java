@@ -1,7 +1,7 @@
 package com.rewritesmp.utilities;
 
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
-import de.maxhenkel.voicechat.api.EventRegistration;
+import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 
 public final class RewriteVoicechatPlugin implements VoicechatPlugin {

@@ -5,7 +5,8 @@
   "mixins": [
     "PlayerMixin",
     "ServerPlayerMixin",
-    "ServerGamePacketListenerImplMixin"
+    "ServerGamePacketListenerImplMixin",
+    "RecordingChatMixin"
   ],
   "injectors": {
     "defaultRequire": 1
