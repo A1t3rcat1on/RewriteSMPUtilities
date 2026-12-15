@@ -42,6 +42,8 @@ public final class RewriteSMPUtilities implements ModInitializer {
     private static final Path DATA = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
     private static final Set<UUID> IMMORTAL = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> FROZEN = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> CHAT_MUTED = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> VC_MUTED = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, String> NICKS = new ConcurrentHashMap<>();
     private static final Map<UUID, FreezePosition> FREEZE_POSITIONS = new ConcurrentHashMap<>();
     private static final Random RANDOM = new Random();
@@ -138,6 +140,25 @@ public final class RewriteSMPUtilities implements ModInitializer {
                     .then(Commands.argument("player", EntityArgument.players())
                             .executes(ctx -> toggleFreeze(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player"))))));
 
+            dispatcher.register(Commands.literal("rwbroadcast")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.argument("message", StringArgumentType.greedyString())
+                            .executes(ctx -> broadcast(ctx.getSource(), StringArgumentType.getString(ctx, "message")))));
+
+            dispatcher.register(Commands.literal("rwchat")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.literal("mute").then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> setMuted(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player")), true, false))))
+                    .then(Commands.literal("unmute").then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> setMuted(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player")), false, false)))));
+
+            dispatcher.register(Commands.literal("rwvc")
+                    .requires(RewriteSMPUtilities::isModerator)
+                    .then(Commands.literal("mute").then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> setMuted(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player")), true, true))))
+                    .then(Commands.literal("unmute").then(Commands.argument("player", EntityArgument.players())
+                            .executes(ctx -> setMuted(ctx.getSource(), List.copyOf(EntityArgument.getPlayers(ctx, "player")), false, true)))));
+
             dispatcher.register(Commands.literal("rwdeathkick")
                     .requires(RewriteSMPUtilities::isModerator)
                     .then(Commands.argument("state", StringArgumentType.word())
@@ -145,6 +166,30 @@ public final class RewriteSMPUtilities implements ModInitializer {
         });
 
         LOGGER.info("Rewrite SMP Utilities initialized: /rwimmortal, /rwnick, /rwrandomnick, /rwresetnick, /rwfreeze");
+    }
+
+    public static boolean isChatMuted(UUID playerId) { return CHAT_MUTED.contains(playerId); }
+    public static boolean isVoiceMuted(UUID playerId) { return VC_MUTED.contains(playerId); }
+
+    private static int broadcast(CommandSourceStack source, String message) {
+        if (message.isBlank()) { source.sendFailure(Component.literal("Usage: /rwbroadcast <message>")); return 0; }
+        source.getServer().getPlayerList().broadcastSystemMessage(
+                Component.literal("[BROADCAST] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                        .append(Component.literal(message).withStyle(ChatFormatting.RED)), false);
+        log(source, "broadcast=" + message);
+        return 1;
+    }
+
+    private static int setMuted(CommandSourceStack source, List<ServerPlayer> targets, boolean muted, boolean voice) {
+        Set<UUID> set = voice ? VC_MUTED : CHAT_MUTED;
+        for (ServerPlayer target : targets) {
+            if (muted) set.add(target.getUUID()); else set.remove(target.getUUID());
+            target.sendSystemMessage(Component.literal((voice ? "Voice chat" : "Chat") + (muted ? " muted by a moderator." : " unmuted by a moderator.")).withStyle(ChatFormatting.YELLOW));
+            log(source, (voice ? "vcmute=" : "chatmute=") + muted + " target=" + target.getUUID());
+        }
+        saveState();
+        source.sendSuccess(() -> Component.literal((voice ? "Voice chat" : "Chat") + (muted ? " muted for " : " unmuted for ") + targets.size() + " player(s)."), true);
+        return targets.size();
     }
 
     private static boolean isModerator(CommandSourceStack source) {
@@ -293,6 +338,8 @@ public final class RewriteSMPUtilities implements ModInitializer {
                 UUID id = UUID.fromString(parts[1]);
                 if (parts[0].equals("nick") && parts.length == 3 && validNickname(parts[2])) NICKS.put(id, parts[2]);
                 if (parts[0].equals("immortal")) IMMORTAL.add(id);
+                if (parts[0].equals("chatmute")) CHAT_MUTED.add(id);
+                if (parts[0].equals("vcmute")) VC_MUTED.add(id);
             }
         } catch (Exception e) {
             LOGGER.warning("Could not load player state: " + e.getMessage());
