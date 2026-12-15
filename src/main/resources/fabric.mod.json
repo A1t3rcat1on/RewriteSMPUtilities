@@ -3,7 +3,7 @@
   "id": "rewritesmp_utilities",
   "version": "${version}",
   "name": "Rewrite SMP Utilities",
-  "description": "Silent immortality, selector-aware nick and freeze commands, and optional death kick for Minecraft 26.2.",
+  "description": "Rewrite SMP admin utilities with broadcast, chat mute, voice mute, nicknames, freeze, and death kick for Minecraft 26.2.",
   "authors": [
     "Rewrite SMP"
   ],
@@ -11,13 +11,17 @@
   "entrypoints": {
     "main": [
       "com.rewritesmp.utilities.RewriteSMPUtilities"
+    ],
+    "voicechat": [
+      "com.rewritesmp.utilities.RewriteVoicechatPlugin"
     ]
   },
   "depends": {
     "fabricloader": ">=0.19.3",
     "minecraft": "26.2",
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": "*",
+    "voicechat_api": ">=2.6.19"
   },
   "mixins": [
     "rewritesmp_utilities.mixins.json"
