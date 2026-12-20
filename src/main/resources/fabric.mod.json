@@ -3,7 +3,7 @@
   "id": "rewritesmp_utilities",
   "version": "${version}",
   "name": "Rewrite SMP Utilities",
-  "description": "Rewrite SMP admin utilities with broadcast, chat mute, recording chat filter, nicknames, freeze, and death kick for Minecraft 26.2.",
+  "description": "Rewrite SMP admin utilities with broadcast, chat mute, recording chat filter, nicknames, freeze, and death kick for Minecraft 1.21.11.",
   "authors": [
     "Rewrite SMP"
   ],
@@ -14,9 +14,9 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "26.2",
-    "java": ">=25",
+    "fabricloader": ">=0.16.9",
+    "minecraft": "1.21.11",
+    "java": ">=21",
     "fabric-api": "*"
   },
   "mixins": [
