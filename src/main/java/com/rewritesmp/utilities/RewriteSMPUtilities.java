@@ -15,7 +15,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
@@ -95,7 +94,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (entity instanceof ServerPlayer player && deathKickEnabled
-                    && !player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) {
+                    && !player.hasPermissions(2)) {
                 player.connection.disconnect(Component.literal("You died and were kicked from the server."));
             }
         });
@@ -187,7 +186,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
     private static int setMuted(CommandSourceStack source, List<ServerPlayer> targets, boolean muted) {
         int changed = 0;
         for (ServerPlayer target : targets) {
-            if (target.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) continue;
+            if (target.hasPermissions(2)) continue;
             if (muted) CHAT_MUTED.add(target.getUUID()); else CHAT_MUTED.remove(target.getUUID());
             target.sendSystemMessage(Component.literal("Chat" + (muted ? " muted by a moderator." : " unmuted by a moderator.")).withStyle(ChatFormatting.YELLOW));
             log(source, "chatmute=" + muted + " target=" + target.getUUID());
@@ -200,7 +199,7 @@ public final class RewriteSMPUtilities implements ModInitializer {
     }
 
     private static boolean isModerator(CommandSourceStack source) {
-        return source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR);
+        return source.hasPermission(2);
     }
 
     private static int toggleImmortal(CommandSourceStack source, List<ServerPlayer> targets) {
