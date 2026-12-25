@@ -27,11 +27,13 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
@@ -237,15 +239,49 @@ public final class RewriteSMPUtilities implements ModInitializer {
             source.sendFailure(Component.literal("The nickname pool is empty. Check config/rewritesmp_utilities/random-nicks.txt."));
             return 0;
         }
+
+        // Match the reference plugin's reservation behavior: never hand out a nickname
+        // already assigned to another player or colliding with a real online username.
+        Set<String> reserved = new HashSet<>();
+        NICKS.forEach((uuid, nick) -> reserved.add(nick.toLowerCase(Locale.ROOT)));
+        for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
+            if (!targets.stream().anyMatch(target -> target.getUUID().equals(online.getUUID()))) {
+                reserved.add(online.getGameProfile().name().toLowerCase(Locale.ROOT));
+            }
+        }
+
+        List<String> available = nicknamePool.stream()
+                .filter(nick -> !reserved.contains(nick.toLowerCase(Locale.ROOT)))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        int changed = 0;
         for (ServerPlayer target : targets) {
-            String nickname = nicknamePool.get(RANDOM.nextInt(nicknamePool.size()));
+            // Re-randomizing a target releases their old nick for this assignment.
+            String old = NICKS.get(target.getUUID());
+            if (old != null) {
+                String oldKey = old.toLowerCase(Locale.ROOT);
+                boolean usedByAnother = NICKS.entrySet().stream()
+                        .anyMatch(entry -> !entry.getKey().equals(target.getUUID())
+                                && entry.getValue().equalsIgnoreCase(old));
+                if (!usedByAnother && !reserved.contains(oldKey) && nicknamePool.contains(old)
+                        && !available.contains(old)) available.add(old);
+            }
+            if (available.isEmpty()) break;
+            String nickname = available.remove(RANDOM.nextInt(available.size()));
+            reserved.add(nickname.toLowerCase(Locale.ROOT));
             NICKS.put(target.getUUID(), nickname);
             applyNickname(target);
             log(source, "randomnick target=" + target.getUUID() + " nickname=" + nickname);
+            changed++;
+        }
+        if (changed == 0) {
+            source.sendFailure(Component.literal("No unused nicknames are available. Add more names to config/rewritesmp_utilities/random-nicks.txt."));
+            return 0;
         }
         saveState();
-        source.sendSuccess(() -> Component.literal("Assigned random nicknames to " + targets.size() + " player(s)."), true);
-        return targets.size();
+        final int assigned = changed;
+        source.sendSuccess(() -> Component.literal("Assigned unique random nicknames to " + assigned
+                + " player(s)." + (assigned < targets.size() ? " The pool ran out of available names." : "")), true);
+        return changed;
     }
 
         private static int resetNickname(CommandSourceStack source, List<ServerPlayer> targets) {
